@@ -5,7 +5,7 @@
 > - 运维：调度配置、上线顺序、指标与排障
 > - Code Review：分层边界、是否允许改社区文件、评审清单
 >
-> **状态**：1a（PR-A～PR5）已合入 EA 仓 `for-upgrading`；1b 地基已在本仓 **`upgrading-1.16.1`**（基于社区 v1.16.1）落地：`ActionExcluded`、`ea/profile`、`ea/gpumodel`、1b 版 `eaprofile`（SchGated / Preemptable 翻译 + 受害者钩子 + gate + selfcheck）。剩余：业务插件分批移植、PendingReason / JobUpdateHook、jobbackoff 等、守卫改阻断。  
+> **状态**：1a（PR-A～PR5）已合入 EA 仓 `for-upgrading`；1b 地基已在本仓 **`upgrading-1.16.1`**（基于社区 v1.16.1）落地：`ActionExcluded`、`ea/profile`、`ea/gpumodel`、1b 版 `eaprofile`、`PendingReason`/`JobUpdateHook` + capacity 分类、守卫默认阻断。剩余：业务插件分批移植（7d）、gang 统计迁移、jobbackoff 等（11）。  
 > **维护约定**：本文是该子系统的**长期手册**。迁移全貌与工作量见 [`../upgrading.md`](../upgrading.md)；GPU 型号见 [`gpumodel.md`](./gpumodel.md)；抢占者门控与 delay 剪切见 [`preemptor-gate.md`](./preemptor-gate.md)。改代码时同步更新本文对应章节与文末变更记录。
 
 ---
@@ -108,7 +108,7 @@ L0  社区 api / framework / actions
 - L1 **不得** import 任何 `plugins/*`
 - 内部新增的 action 文件（如 `relax.go`）可以依赖 L1，不能依赖 L2
 
-守卫脚本：`hack/verify-base-layer.sh`（相对基线 `v1.16.0` 扫描社区文件中的业务词）。默认报告模式；1b 结束后 `BLOCK=1` 阻断。
+守卫脚本：`hack/verify-base-layer.sh`（相对基线 `v1.16.1` 扫描社区文件中的业务词）。默认 `BLOCK=1` 阻断；`BLOCK=0` 报告模式。
 
 ---
 
@@ -326,14 +326,14 @@ go test ./pkg/scheduler/plugins/eaprofile/ -count=1
 | 1b-7a | L0：`ActionExcludedFn` + preempt/reclaim 入口 | **已完成（`upgrading-1.16.1`）** |
 | 1b-7b | L1：移植 `ea/profile`、`ea/gpumodel`（注解 key 在 `annot.go`） | **已完成（`upgrading-1.16.1`）** |
 | 1b-7c | L2：1b 版 `eaprofile`（翻译 + 受害者钩子 + gate + selfcheck + metrics） | **已完成（`upgrading-1.16.1`）** |
-| 1b-7d | 分批移植 EA 业务插件 / 内部 action | **未开始** |
+| 1b-7d | 分批移植 EA 业务插件 / 内部 action | **未开始**（社区树无 property/slaNode/queue-reclaim 等；capacity 仅先落地 PendingReason 分类） |
 | 1b-8/9 | SchGated / Preemptable 并集 + 钩子（设计见 upgrading §4.3 / §4.4） | **已完成**（含在 7c） |
-| 1b-10 | PendingReason → capacity `OnSessionClose`；gang 统计 → `JobUpdateHook` | **未开始** |
+| 1b-10 | PendingReason → capacity `OnSessionClose`；gang 统计 → `JobUpdateHook` | **进行中**：L0 + capacity classify 已落地；gang 统计待迁 |
 | 1b-11 | jobbackoff / job-lifecycle / node-metrics | **未开始** |
-| 1b-12 | `verify-base-layer.sh` 阻断模式 | **未开始** |
+| 1b-12 | `verify-base-layer.sh` 阻断模式 | **已完成**（默认 `BASE=v1.16.1` / `BLOCK=1`） |
 
 1a 完成标准：api 层无业务字段；action 不再读 api 业务字段。可单独上线观察。  
-1b 地基完成标准：见 [`../upgrading.md`](../upgrading.md) §6.2；完整 1b 还需 7d / 10 / 11 / 12。
+1b 地基完成标准：见 [`../upgrading.md`](../upgrading.md) §6.2；完整 1b 还需 7d / 10（gang）/ 11。
 
 ---
 

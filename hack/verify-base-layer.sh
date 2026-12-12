@@ -4,9 +4,9 @@
 # scheduler files. See docs/upgrading.md section 5.2.
 #
 # Usage:
-#   ./hack/verify-base-layer.sh            # report mode (default, exit 0)
-#   BLOCK=1 ./hack/verify-base-layer.sh    # block mode (exit 1 on hits)
-#   BASE=v1.16.0 ./hack/verify-base-layer.sh
+#   ./hack/verify-base-layer.sh            # block mode (default on 1b, exit 1 on hits)
+#   BLOCK=0 ./hack/verify-base-layer.sh    # report mode (exit 0, print hits)
+#   BASE=v1.16.1 ./hack/verify-base-layer.sh
 #
 
 set -euo pipefail
@@ -14,8 +14,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "${ROOT}"
 
-BASE=${BASE:-v1.16.0}
-BLOCK=${BLOCK:-0}
+BASE=${BASE:-v1.16.1}
+BLOCK=${BLOCK:-1}
 
 if ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then
   echo "base ref '${BASE}' not found; skip verify-base-layer" >&2

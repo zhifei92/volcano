@@ -834,7 +834,8 @@ tiers:
 #!/usr/bin/env bash
 # hack/verify-base-layer.sh
 set -euo pipefail
-BASE=${BASE:-v1.16.0}
+BASE=${BASE:-v1.16.1}
+BLOCK=${BLOCK:-1}
 files=$(git ls-tree -r --name-only "$BASE" pkg/scheduler \
   | grep -E '^pkg/scheduler/(api|framework|actions|cache|metrics|conf|util)/' \
   | grep -v '_test.go$' | while read -r f; do [ -f "$f" ] && echo "$f"; done)
@@ -881,17 +882,18 @@ fi
 | 7d | 移植 EA 侧已改造的业务插件 / 内部 action（capacity、property、slaNode、queue-reclaim、delay-schedule、relax 等）到社区树 | **未开始**（与社区树差异大，按插件分批） |
 | 8 | 在线超时 → `SchGated`（4.3.1）；社区 action 不带 `OnlineTaskTimeout` 字段 | **已完成**（含在 7c `translate.go`；由 `eaprofile.online-timeout-gate` 控制，默认开） |
 | 9 | 受害者 → "`task.Preemptable` 并集 + `PreemptableFn` / `ReclaimableFn`"（4.3.2、4.4.2）；preempt / reclaim 保持社区原版 + `IsActionExcluded` | **已完成**（含在 7a/7c） |
-| 10 | PendingReason 分类挪到 capacity 的 `OnSessionClose`；gang 统计挪到 `JobUpdateHook`（4.4.3）；去掉对 `OnSessionPreClose` 的业务依赖 | **未开始** |
-| 11 | 按各自文档落地 jobbackoff、job-lifecycle、node-metrics | **未开始** |
-| 12 | `verify-base-layer.sh` 改为阻断模式（`BLOCK=1`） | **未开始**（脚本已就位，仍为报告模式） |
+| 10 | PendingReason 分类挪到 capacity 的 `OnSessionClose`；gang 统计挪到 `JobUpdateHook`（4.4.3）；去掉对 `OnSessionPreClose` 的业务依赖 | **进行中**：L0 `PendingReason`/`JobUpdateHook` + allocate 通用写入 + capacity `classifyPendingReason` 已落地；gang 统计迁移待 7d/11 |
+| 11 | 按各自文档落地 jobbackoff、job-lifecycle、node-metrics | **未开始**（本树尚无对应设计稿落地） |
+| 12 | `verify-base-layer.sh` 改为阻断模式（`BLOCK=1`） | **已完成**（默认 `BASE=v1.16.1`、`BLOCK=1`；`BLOCK=0` 报告模式） |
 
-**1b 当前完成标准（地基）**：`ea/*` + 1b `eaprofile` 可编译可测；社区 `preempt` / `reclaim` 仅多 `IsActionExcluded`；配置需在 capacity 前启用 `eaprofile`。完整 1b 还需 7d / 10 / 11 / 12。
+**1b 当前完成标准（地基）**：`ea/*` + 1b `eaprofile` 可编译可测；社区 `preempt` / `reclaim` 仅多 `IsActionExcluded`；配置需在 capacity 前启用 `eaprofile`。完整 1b 还需 7d / 10（gang 统计）/ 11。
 
 **已落地的本地 commit（示例）**：
 
 1. `feat(scheduler): add ActionExcluded extension point`
 2. `feat(scheduler): add ea/profile and ea/gpumodel libraries`
 3. `feat(scheduler): add eaprofile with 1b translation hooks`
+4. `feat(scheduler): PendingReason classify + JobUpdateHook (1b-10/12)`
 
 ## 7. 测试与验证
 
