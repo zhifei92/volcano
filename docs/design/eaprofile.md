@@ -5,7 +5,7 @@
 > - 运维：调度配置、上线顺序、指标与排障
 > - Code Review：分层边界、是否允许改社区文件、评审清单
 >
-> **状态**：PR-A / PR-B / PR-C / PR4 已合入 `for-upgrading`；PR5（抢占者 gate + delay 剪切）在 `upgrade-preemptor-gate` 进行中；GPU 内置表由 `ea/gpumodel` 从 eaframework 构建（无 ConfigMap）；翻译钩子未做。  
+> **状态**：1a（PR-A～PR5）已合入 EA 仓 `for-upgrading`；1b 地基已在本仓 **`upgrading-1.16.1`**（基于社区 v1.16.1）落地：`ActionExcluded`、`ea/profile`、`ea/gpumodel`、1b 版 `eaprofile`（SchGated / Preemptable 翻译 + 受害者钩子 + gate + selfcheck）。剩余：业务插件分批移植、PendingReason / JobUpdateHook、jobbackoff 等、守卫改阻断。  
 > **维护约定**：本文是该子系统的**长期手册**。迁移全貌与工作量见 [`../upgrading.md`](../upgrading.md)；GPU 型号见 [`gpumodel.md`](./gpumodel.md)；抢占者门控与 delay 剪切见 [`preemptor-gate.md`](./preemptor-gate.md)。改代码时同步更新本文对应章节与文末变更记录。
 
 ---
@@ -15,6 +15,7 @@
 升级改造不直接堆在 `gpu-numa` 上，也不在集成分支里开干，按三层使用：
 
 ```
+# 1a（EasyAlgorithm 仓）
 origin/gpu-numa              ← 线上/主开发基线，尽量稳
        │
        ▼
@@ -23,9 +24,15 @@ for-upgrading                ← 升级集成分支：只合并各 upgrade-* ，
        ├── upgrade-eaprofile           ← 1a PR-A（ea/profile + eaprofile）
        ├── upgrade-profile-consumers   ← 1a PR-B（消费方改读 profile）
        ├── upgrade-remove-api-fields   ← 1a PR-C / PR6（删除 api 业务字段）
-       ├── upgrade-gpumodel            ← 1a PR4 / PR4'（ea/gpumodel + 节点/任务型号画像）
+       ├── upgrade-gpumodel            ← 1a PR4（ea/gpumodel + 节点/任务型号画像）
        ├── upgrade-preemptor-gate      ← 1a PR5（抢占者 ActionExcludedFn + delay 剪切）
        └── upgrade-…
+
+# 1b（volcano-sh 仓，社区 v1.16.1）
+v1.16.1
+       │
+       ▼
+upgrading-1.16.1             ← 1b 落地点；对照 ea-origin/for-upgrading 移植，不 merge
 ```
 
 | 分支 | 职责 | 不要做 |
@@ -33,6 +40,7 @@ for-upgrading                ← 升级集成分支：只合并各 upgrade-* ，
 | `gpu-numa` | 日常修 bug、与升级无关的功能；1a 观察通过后再接收 `for-upgrading` | 不直接合未验证完的下沉改造 |
 | `for-upgrading` | 从最新 `gpu-numa` 拉出；合并各 `upgrade-*`；集成验证 | 不在上面直接写大块功能代码 |
 | `upgrade-*` | 单个可评审单元；PR 默认打向 `for-upgrading` | 不把多个 PR 的改动混在同一功能分支 |
+| `upgrading-1.16.1` | 1b：在社区 v1.16.1 上移植 L1/L2 与翻译钩子 | 不 merge `for-upgrading`；大块 EA 插件按专题分批合入 |
 
 **日常流程**
 
@@ -50,8 +58,9 @@ for-upgrading                ← 升级集成分支：只合并各 upgrade-* ，
 | `upgrade-profile-consumers` | **PR-B（已完成）**：插件 / action 消费方改读 `profile.Of` |
 | `upgrade-remove-api-fields` | **PR-C / PR6（本分支）**：删除 api 业务字段与旧解析；枚举迁入 `profile` |
 | `upgrade-gpumodel` | **PR4 / PR4'（本分支，进行中 / 待评审）**：`ea/gpumodel`、`NodeProfile` / `TaskGPU` / `TaskRequest`、消费方迁移、删除 api 的 GPU / 节点字段 |
-| `upgrade-preemptor-gate` | **PR5（本分支，进行中）**：细则见 [`preemptor-gate.md`](./preemptor-gate.md) |
-| `for-upgrading` | 集成分支；已含 PR-A，PR-B / PR-C / PR4 合入后再联调 |
+| `upgrade-preemptor-gate` | **PR5（已合入 `for-upgrading`）**：细则见 [`preemptor-gate.md`](./preemptor-gate.md) |
+| `for-upgrading` | 1a 集成分支；已含 PR-A～PR5 |
+| `upgrading-1.16.1` | **1b 落地点**（本仓）；已含 ActionExcluded + `ea/*` + 1b `eaprofile` |
 
 ---
 
@@ -312,11 +321,19 @@ go test ./pkg/scheduler/plugins/eaprofile/ -count=1
 | 1a PR-B（原 PR2+PR3） | 插件 + action 消费方改读 `profile.Of`（判断逻辑先不动） | **已完成** |
 | 1a PR4 | `ea/gpumodel` + 节点/任务型号画像 + 消费方迁移；删除 api GPU 字段。细则见 [`gpumodel.md`](./gpumodel.md) | **已合入 `for-upgrading`**；内置表由 eaframework 构建 |
 | ~~1a PR4'~~ | ~~`eaprofile.gpu-model-file` 热加载~~ | **已取消** |
-| 1a PR5 | 抢占者 `ActionExcludedFn` + delay 剪切。细则见 [`preemptor-gate.md`](./preemptor-gate.md) | **已实现（`upgrade-preemptor-gate`，待合入）** |
-| 1a PR-C（原 PR6） | 删除 api 业务字段与旧解析（`JobInfo` 的 ReclaimAble/Elasticable/Preemptable/JobProperty/JobType/ReqSLAMachine/PermitedOnGPU；`TaskInfo.Elastic/OnlineTaskTimeout`；`QueueInfo.SkipQuotaPreempt/PreemptLow/HasReclaimableJob`）；枚举迁入 `profile` | **已完成（`upgrade-remove-api-fields`）**；gpumodel / `GPUResID` 不在本 PR |
-| 1b | 移植 v1.16；SchGated / Preemptable 翻译；受害者钩子；守卫改阻断 | 未开始 |
+| 1a PR5 | 抢占者 `ActionExcludedFn` + delay 剪切。细则见 [`preemptor-gate.md`](./preemptor-gate.md) | **已合入 `for-upgrading`** |
+| 1a PR-C（原 PR6） | 删除 api 业务字段与旧解析；枚举迁入 `profile` | **已完成（`upgrade-remove-api-fields`）** |
+| 1b-7a | L0：`ActionExcludedFn` + preempt/reclaim 入口 | **已完成（`upgrading-1.16.1`）** |
+| 1b-7b | L1：移植 `ea/profile`、`ea/gpumodel`（注解 key 在 `annot.go`） | **已完成（`upgrading-1.16.1`）** |
+| 1b-7c | L2：1b 版 `eaprofile`（翻译 + 受害者钩子 + gate + selfcheck + metrics） | **已完成（`upgrading-1.16.1`）** |
+| 1b-7d | 分批移植 EA 业务插件 / 内部 action | **未开始** |
+| 1b-8/9 | SchGated / Preemptable 并集 + 钩子（设计见 upgrading §4.3 / §4.4） | **已完成**（含在 7c） |
+| 1b-10 | PendingReason → capacity `OnSessionClose`；gang 统计 → `JobUpdateHook` | **未开始** |
+| 1b-11 | jobbackoff / job-lifecycle / node-metrics | **未开始** |
+| 1b-12 | `verify-base-layer.sh` 阻断模式 | **未开始** |
 
-1a 完成标准：api 层无业务字段；action 不再读 api 业务字段。可单独上线观察。
+1a 完成标准：api 层无业务字段；action 不再读 api 业务字段。可单独上线观察。  
+1b 地基完成标准：见 [`../upgrading.md`](../upgrading.md) §6.2；完整 1b 还需 7d / 10 / 11 / 12。
 
 ---
 
@@ -346,3 +363,4 @@ go test ./pkg/scheduler/plugins/eaprofile/ -count=1
 | 2026-11-23 | 从 `upgrading.md` §4.2 拆出独立手册 [`gpumodel.md`](./gpumodel.md)；本文只保留交叉引用与进度 |
 | 2026-11-26 | 取消 `eaprofile.gpu-model-file`；GPU 表改由 `gpumodel.Builtin()` 从 eaframework 构建 |
 | 2026-11-26 | PR5（`upgrade-preemptor-gate`）：抢占者 gate + delay 剪切；细则拆出 [`preemptor-gate.md`](./preemptor-gate.md) |
+| 2026-12-12 | 1b 目标改为社区 **v1.16.1**；落地点 `upgrading-1.16.1`；地基（7a/7b/7c + 8/9）已落地；§0/§8 与 upgrading §6.2 对齐进度 |

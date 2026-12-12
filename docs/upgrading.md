@@ -1,6 +1,6 @@
 # 分层拆分第一步：把基础层的业务逻辑下沉到插件层（详细设计）
 
-> 适用范围：内部 Volcano（`origin/gpu-numa`）升级到社区 v1.16（apiserver 1.19）。
+> 适用范围：内部 Volcano（`origin/gpu-numa` / `for-upgrading`）升级到社区 **v1.16.1**（apiserver 1.19）。
 > 关联文档：
 > - `scheduler-decoupling-proposal.md`（总提案，3.1 / 3.2 / 3.3 节与本文直接相关）
 > - `jobbackoff-plugin-design.md`、`job-lifecycle-plugin-design.md`、`node-metrics-plugin-design.md`（本文涉及但不重复的三项）
@@ -9,7 +9,8 @@
 > - [`design/preemptor-gate.md`](./design/preemptor-gate.md)（**长期手册**：1a PR5 抢占者门控 + delay 剪切）
 > - [`user-guide/how_to_use_eaprofile.md`](./user-guide/how_to_use_eaprofile.md)（运维向：如何启用）
 >
-> 文中内部分支代码行号基于 `origin/gpu-numa`，社区代码行号基于 `v1.16.0`。
+> 文中内部分支代码行号基于 `ea-origin/for-upgrading`（及 `gpu-numa`），社区代码行号基于 **`v1.16.1`**。
+> 1b 落地点：本仓库分支 **`upgrading-1.16.1`**（基于 `v1.16.1`）；参考源：`ea-origin/for-upgrading`（只读对照，不 merge）。
 
 ## 0. 结论
 
@@ -23,18 +24,16 @@
         - PendingReason 分类放到 capacity 的 `OnSessionClose`；
         - 统计类读取放到 `JobUpdateHook`。
 - **分两段实施**：
-    - **1a**：在内部分支上做纯搬迁，行为不变，可以先上线验证。
-    - **1b**：移植到 v1.16 时做语义翻译，社区 action 不带内部改动。
-- **分支约定（1a 开发）**：
-    - `gpu-numa`：主基线，尽量稳。
-    - `for-upgrading`：从 `gpu-numa` 拉出的**升级集成分支**，只合并各 `upgrade-*`，用于联调与观察；不要在上面直接写大块代码。
-    - `upgrade-*`（如 `upgrade-eaprofile`）：单个可评审单元，PR 默认打向 `for-upgrading`；里程碑通过后再由 `for-upgrading` → `gpu-numa`。
-    - 细则见 [`design/eaprofile.md`](./design/eaprofile.md) 第 0 节。
+    - **1a**：在内部分支上做纯搬迁，行为不变，可以先上线验证（`for-upgrading`）。
+    - **1b**：移植到 **v1.16.1** 时做语义翻译，社区 action 不带内部业务改动（`upgrading-1.16.1`）。
+- **分支约定**：
+    - **1a（EA 仓）**：`gpu-numa`（主基线）← `for-upgrading`（集成）← `upgrade-*`（单 PR）。细则见 [`design/eaprofile.md`](./design/eaprofile.md) 第 0 节。
+    - **1b（本仓）**：`upgrading-1.16.1` 基于社区 `v1.16.1`；通过 remote `ea-origin/for-upgrading` **对照移植**，禁止把 EA 分支 merge 进社区树。
 - **留在基础层的**只能是通用扩展点：`ActionExcluded`、`JobUpdateHook`、`Overused(queue, job)`、SchedulingUnit 系列。用 CI 守卫保证不回退。
 - **工作量约 10.5 人天**，不含已有单独文档的 jobbackoff、job-lifecycle、node-metrics。
 - **`eaprofile` 插件的完整实现**（目录结构、画像表、翻译、钩子、配置自检、指标、测试）见 4.6。
 - **具体改造示例**（`task-property` 插件、preempt action、一个抢占场景的前后对比、其他插件的改法）见附录 A。
-- **1b 继续使用 v1.16 的 `preempt` / `reclaim`，不切换到 `gangpreempt` / `gangreclaim`**。能力对照和原因见附录 B，待确认项见第 10 节第 10 条。
+- **1b 继续使用 v1.16.1 的 `preempt` / `reclaim`，不切换到 `gangpreempt` / `gangreclaim`**。能力对照和原因见附录 B，待确认项见第 10 节第 10 条。
 
 ## 1. 范围与分层定义
 
@@ -411,7 +410,7 @@ ssn.AddReclaimableFn(name, func(reclaimer *api.TaskInfo, reclaimees []*api.TaskI
 
 #### 4.6.1 职责
 
-| 职责 | 时机 | 1a（`gpu-numa`） | 1b（v1.16） |
+| 职责 | 时机 | 1a（`for-upgrading`） | 1b（`upgrading-1.16.1` / v1.16.1） |
 |---|---|---|---|
 | GPU 型号注册表（[`gpumodel.md`](./design/gpumodel.md)，eaframework 构建） | 进程内 `Builtin()` | 无（查表） | 无 |
 | 构建会话画像表（作业、队列、节点、任务型号） | `OnSessionOpen` | 有 | 有 |
@@ -870,16 +869,29 @@ fi
 
 **1a 的完成标准：** api 层干净；action 里只剩"判断逻辑"，不再读 api 业务字段。可以单独上线观察一周。
 
-### 6.2 第二段（1b）：移植到 v1.16 时做语义翻译
+### 6.2 第二段（1b）：移植到 v1.16.1 时做语义翻译
 
-| 步骤 | 内容 |
-|---|---|
-| 7 | 移植 `ea/*`、`eaprofile` 和已改造的插件 |
-| 8 | 在线超时改为 `SchGated`（4.3.1）；社区 action 不带 `OnlineTaskTimeout` 改动 |
-| 9 | 受害者改为"`task.Preemptable` 并集 + `PreemptableFn` / `ReclaimableFn`"（4.3.2、4.4.2）；preempt / reclaim 用社区原版，只加 `IsActionExcluded` 入口 |
-| 10 | PendingReason 分类挪到 capacity 的 `OnSessionClose`；gang 的统计挪到 `JobUpdateHook`（4.4.3）；去掉 `OnSessionPreClose` |
-| 11 | 按各自文档落地 jobbackoff、job-lifecycle、node-metrics |
-| 12 | `verify-base-layer.sh` 改为阻断模式 |
+**分支**：本仓库 `upgrading-1.16.1`（≈ `v1.16.1`）。参考源：`ea-origin/for-upgrading`（diff / cherry-pick 对照，**不 merge**）。子系统进度见 [`design/eaprofile.md`](./design/eaprofile.md) 第 8 节。
+
+| 步骤 | 内容 | 状态（`upgrading-1.16.1`） |
+|---|---|---|
+| 7a | L0：引入通用扩展点 `ActionExcludedFn` / `IsActionExcluded`；`preempt` / `reclaim` 入口各加一行门控 | **已完成** |
+| 7b | L1：移植 `ea/profile`、`ea/gpumodel`；业务注解 key 放在 `ea/profile/annot.go`（不进社区 `api`）；`go.mod` 引入 eaframework（仅 `Builtin()`）；`hack/verify-base-layer.sh` 报告模式 | **已完成** |
+| 7c | L2：移植并升级 `eaprofile` 为 **1b 版**（建表 + `translateSchGated` / `translatePreemptable` + `PreemptableFn` / `ReclaimableFn` + preemptor gate + selfcheck + metrics）；`factory` 注册 | **已完成** |
+| 7d | 移植 EA 侧已改造的业务插件 / 内部 action（capacity、property、slaNode、queue-reclaim、delay-schedule、relax 等）到社区树 | **未开始**（与社区树差异大，按插件分批） |
+| 8 | 在线超时 → `SchGated`（4.3.1）；社区 action 不带 `OnlineTaskTimeout` 字段 | **已完成**（含在 7c `translate.go`；由 `eaprofile.online-timeout-gate` 控制，默认开） |
+| 9 | 受害者 → "`task.Preemptable` 并集 + `PreemptableFn` / `ReclaimableFn`"（4.3.2、4.4.2）；preempt / reclaim 保持社区原版 + `IsActionExcluded` | **已完成**（含在 7a/7c） |
+| 10 | PendingReason 分类挪到 capacity 的 `OnSessionClose`；gang 统计挪到 `JobUpdateHook`（4.4.3）；去掉对 `OnSessionPreClose` 的业务依赖 | **未开始** |
+| 11 | 按各自文档落地 jobbackoff、job-lifecycle、node-metrics | **未开始** |
+| 12 | `verify-base-layer.sh` 改为阻断模式（`BLOCK=1`） | **未开始**（脚本已就位，仍为报告模式） |
+
+**1b 当前完成标准（地基）**：`ea/*` + 1b `eaprofile` 可编译可测；社区 `preempt` / `reclaim` 仅多 `IsActionExcluded`；配置需在 capacity 前启用 `eaprofile`。完整 1b 还需 7d / 10 / 11 / 12。
+
+**已落地的本地 commit（示例）**：
+
+1. `feat(scheduler): add ActionExcluded extension point`
+2. `feat(scheduler): add ea/profile and ea/gpumodel libraries`
+3. `feat(scheduler): add eaprofile with 1b translation hooks`
 
 ## 7. 测试与验证
 
@@ -918,7 +930,7 @@ fi
 ## 8. 上线与回滚
 
 - 1a 的 PR 都不改变行为，可以逐个合入上线；回滚就是回退 PR。
-- 1b 随 v1.16 一起上线，回滚到旧版调度器即可。
+- 1b 随 **v1.16.1** 一起上线，回滚到旧版调度器即可。
     - 本方案没有修改任何注解的 key 或格式，PodGroup 上的数据在新旧版本之间可以互相读取。
 - 上线说明里写明两处行为变化：
     1. 在线超时任务不再计入队列的 inqueue 资源；

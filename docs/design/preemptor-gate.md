@@ -5,7 +5,7 @@
 > - 运维：调度 conf 中 `eaprofile` / `delay-schedule` 开关与顺序
 > - Code Review：action 是否仍含业务过滤、是否误用 Permit
 >
-> **状态**：在 `upgrade-preemptor-gate` **已实现，待评审合入**。
+> **状态**：1a 已合入 EA 仓 `for-upgrading`；1b 地基中 preemptor gate 已随 `eaprofile` 移植到本仓 `upgrading-1.16.1`（社区 v1.16.1）。
 >
 > **维护约定**：本文是 PR5 两项改造的**长期手册**。画像插件总览见 [`eaprofile.md`](./eaprofile.md)；迁移全貌见 [`../upgrading.md`](../upgrading.md)。改代码时同步更新本文与文末变更记录。
 
@@ -23,8 +23,8 @@
 
 | 阶段 | 状态 |
 |---|---|
-| 1a PR5 | **已实现（`upgrade-preemptor-gate`，待合入）** |
-| 1b | preempt 入口已有 `IsActionExcluded`；受害者 `PreemptableFn` 等见后续 |
+| 1a PR5 | **已合入 `for-upgrading`** |
+| 1b | **地基已完成（`upgrading-1.16.1`）**：`IsActionExcluded` + eaprofile gate / `PreemptableFn` / `ReclaimableFn`；完整清单见 upgrading §6.2 |
 
 ---
 
