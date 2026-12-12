@@ -165,6 +165,11 @@ func (ssn *Session) AddJobEnqueuedFn(name string, fn api.JobEnqueuedFn) {
 	ssn.jobEnqueuedFns[name] = fn
 }
 
+// AddActionExcludedFn adds a function to exclude jobs from standard scheduling actions.
+func (ssn *Session) AddActionExcludedFn(name string, fn api.ActionExcludedFn) {
+	ssn.actionExcludedFns[name] = fn
+}
+
 // AddTargetJobFn add targetjob function
 func (ssn *Session) AddTargetJobFn(name string, fn api.TargetJobFn) {
 	ssn.targetJobFns[name] = fn
@@ -538,6 +543,34 @@ func (ssn *Session) JobPipelined(obj interface{}) bool {
 	}
 
 	return true
+}
+
+// IsActionExcluded invokes actionExcludedFns of the plugins.
+// Scheduling actions skip jobs when a plugin votes reject for the given action.
+func (ssn *Session) IsActionExcluded(obj interface{}, action string) bool {
+	var hasFound bool
+	for _, tier := range ssn.Tiers {
+		for _, plugin := range tier.Plugins {
+			if !isEnabled(plugin.EnabledActionExcluded) {
+				continue
+			}
+			fn, found := ssn.actionExcludedFns[plugin.Name]
+			if !found {
+				continue
+			}
+			res := fn(obj, action)
+			if res < 0 {
+				return true
+			}
+			if res > 0 {
+				hasFound = true
+			}
+		}
+		if hasFound {
+			return false
+		}
+	}
+	return false
 }
 
 // JobStarving invoke jobStarving function of the plugins

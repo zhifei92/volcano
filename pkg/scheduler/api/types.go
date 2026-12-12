@@ -328,6 +328,22 @@ type ValidateExFn func(interface{}) *ValidateResult
 // VoteFn is the func declaration used to check object's complicated status.
 type VoteFn func(interface{}) int
 
+// Scheduling action names used by ActionExcludedFn.
+const (
+	ActionEnqueue  = "enqueue"
+	ActionAllocate = "allocate"
+	ActionPreempt  = "preempt"
+	ActionReclaim  = "reclaim"
+	ActionBackfill = "backfill"
+	ActionShuffle  = "shuffle"
+	ActionReserve  = "reserve"
+)
+
+// ActionExcludedFn decides whether a job should be excluded from a scheduling action.
+// action is the caller action name (e.g. api.ActionAllocate, api.ActionPreempt).
+// Return -1 to exclude, 1 to permit, or 0 to abstain.
+type ActionExcludedFn func(obj interface{}, action string) int
+
 // JobEnqueuedFn is the func declaration used to call after job enqueued.
 type JobEnqueuedFn func(interface{})
 

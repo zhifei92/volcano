@@ -34,6 +34,7 @@ func ApplyPluginConfDefaults(option *conf.PluginOption) {
 	setDefaultIfNil(&option.EnabledTaskOrder)
 	setDefaultIfNil(&option.EnabledPreemptable)
 	setDefaultIfNil(&option.EnabledReclaimable)
+	setDefaultIfNil(&option.EnabledActionExcluded)
 	setDefaultIfNil(&option.EnablePreemptive)
 	setDefaultIfNil(&option.EnabledQueueOrder)
 	setDefaultIfNil(&option.EnabledPredicate)

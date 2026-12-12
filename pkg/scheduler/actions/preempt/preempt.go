@@ -129,6 +129,10 @@ func (pmpt *Action) Execute(ssn *framework.Session) {
 			continue
 		}
 
+		if ssn.IsActionExcluded(job, pmpt.Name()) {
+			continue
+		}
+
 		// TODO: Currently, jobs containing networkTopology do not support preemption. Related issue: https://github.com/volcano-sh/volcano/issues/4374
 		if job.ContainsNetworkTopology() {
 			klog.V(3).Infof("Job <%s/%s> Queue <%s> skip preemption, reason: jobs containing networkTopology do not support preemption",

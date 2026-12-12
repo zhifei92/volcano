@@ -66,6 +66,8 @@ type PluginOption struct {
 	EnabledPreemptable *bool `yaml:"enablePreemptable"`
 	// EnabledReclaimable defines whether reclaimableFn is enabled
 	EnabledReclaimable *bool `yaml:"enableReclaimable"`
+	// EnabledActionExcluded defines whether actionExcludedFns participates for this plugin.
+	EnabledActionExcluded *bool `yaml:"enableActionExcluded"`
 	// EnablePreemptive defines whether preemptiveFn is enabled
 	EnablePreemptive *bool `yaml:"enablePreemptive"`
 	// EnabledQueueOrder defines whether queueOrderFn is enabled
