@@ -138,6 +138,7 @@ func (ju *JobUpdater) updateJob(index int) {
 	ssn := ju.ssn
 
 	job.PodGroup.Status = jobStatus(ssn, job)
+	ssn.invokeJobUpdateFns(job)
 	syncAllocatedHyperNodeAnnotation(job)
 	oldStatus, found := ssn.PodGroupOldState.Status[job.UID]
 	updatePGStatus := !found || isPodGroupStatusUpdated(job.PodGroup.Status, oldStatus)
@@ -146,5 +147,12 @@ func (ju *JobUpdater) updateJob(index int) {
 	if _, err := ssn.cache.UpdateJobStatus(job, updatePGStatus, updatePGAnnotations, updateJobInfo); err != nil {
 		klog.Errorf("Failed to update job <%s/%s>: %v",
 			job.Namespace, job.Name, err)
+	}
+}
+
+// invokeJobUpdateFns runs registered JobUpdateFn callbacks after status calculation.
+func (ssn *Session) invokeJobUpdateFns(job *api.JobInfo) {
+	for _, fn := range ssn.jobUpdateFns {
+		fn(job)
 	}
 }

@@ -141,6 +141,7 @@ type Session struct {
 	reclaimableFns      map[string]api.EvictableFn
 	unifiedEvictableFns map[string]api.UnifiedEvictableFn
 	actionExcludedFns   map[string]api.ActionExcludedFn
+	jobUpdateFns        map[string]api.JobUpdateFn
 	overusedFns         map[string]api.ValidateFn
 	// preemptiveFns means whether current queue can reclaim from other queue,
 	// while reclaimableFns means whether current queue's resources can be reclaimed.
@@ -230,6 +231,7 @@ func openSession(schedulerCache cache.Cache, unschedulableJobCache unschedulable
 		reclaimableFns:                map[string]api.EvictableFn{},
 		unifiedEvictableFns:           map[string]api.UnifiedEvictableFn{},
 		actionExcludedFns:             map[string]api.ActionExcludedFn{},
+		jobUpdateFns:                  map[string]api.JobUpdateFn{},
 		overusedFns:                   map[string]api.ValidateFn{},
 		preemptiveFns:                 map[string]api.ValidateWithCandidateFn{},
 		allocatableFns:                map[string]api.AllocatableFn{},

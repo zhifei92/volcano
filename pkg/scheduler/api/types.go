@@ -344,6 +344,12 @@ const (
 // Return -1 to exclude, 1 to permit, or 0 to abstain.
 type ActionExcludedFn func(obj interface{}, action string) int
 
+// JobUpdateFn is invoked after PodGroup status is computed for a job and before
+// cache writeback. Plugins that need the finalized PendingReason / phase for
+// metrics should register here rather than in OnSessionClose (map iteration order
+// among OnSessionClose handlers is undefined).
+type JobUpdateFn func(job *JobInfo)
+
 // JobEnqueuedFn is the func declaration used to call after job enqueued.
 type JobEnqueuedFn func(interface{})
 

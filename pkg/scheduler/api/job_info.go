@@ -462,6 +462,13 @@ type JobInfo struct {
 	JobFitErrors   string
 	NodesFitErrors map[TaskID]*FitErrors
 
+	// PendingReason records why the job is still pending in the current session
+	// (generic allocate write; plugins may classify further before writeback).
+	PendingReason string
+	// LastReason is the previous PendingReason persisted across sessions via
+	// PodGroup annotations (see JobLastPendingReason).
+	LastReason string
+
 	AllocatedHyperNode string
 	// AllocatedHyperNodeGeneration records the effective HyperNode topology
 	// generation used to derive Job/SubJob placement. It is scheduler-internal
@@ -578,6 +585,9 @@ func (ji *JobInfo) SetPodGroup(pg *PodGroup) {
 	ji.Preemptable = ji.extractPreemptable(pg)
 	ji.RevocableZone = ji.extractRevocableZone(pg)
 	ji.Budget = ji.extractBudget(pg)
+	if pg.Annotations != nil {
+		ji.LastReason = pg.Annotations[JobLastPendingReason]
+	}
 
 	ji.ParseMinMemberInfo(pg)
 
@@ -851,6 +861,8 @@ func (ji *JobInfo) Clone() *JobInfo {
 		Tasks:                 TasksMap{},
 		Preemptable:           ji.Preemptable,
 		RevocableZone:         ji.RevocableZone,
+		PendingReason:         ji.PendingReason,
+		LastReason:            ji.LastReason,
 
 		Budget: func() *DisruptionBudget {
 			if ji.Budget != nil {

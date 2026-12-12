@@ -1062,6 +1062,7 @@ func (cp *capacityPlugin) getReclaimeeAncestorToCheck(reclaimerAttr, reclaimeeAt
 }
 
 func (cp *capacityPlugin) OnSessionClose(ssn *framework.Session) {
+	cp.classifyPendingReasons(ssn)
 	for _, attr := range cp.queueOpts {
 		overused := attr.share > 1
 		metrics.UpdateQueueOverused(attr.name, overused)

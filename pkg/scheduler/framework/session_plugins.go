@@ -170,6 +170,12 @@ func (ssn *Session) AddActionExcludedFn(name string, fn api.ActionExcludedFn) {
 	ssn.actionExcludedFns[name] = fn
 }
 
+// AddJobUpdateFn registers a callback invoked after PodGroup status is computed
+// and before cache writeback for each job.
+func (ssn *Session) AddJobUpdateFn(name string, fn api.JobUpdateFn) {
+	ssn.jobUpdateFns[name] = fn
+}
+
 // AddTargetJobFn add targetjob function
 func (ssn *Session) AddTargetJobFn(name string, fn api.TargetJobFn) {
 	ssn.targetJobFns[name] = fn

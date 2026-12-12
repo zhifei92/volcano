@@ -366,6 +366,15 @@ func (alloc *Action) allocateResourcesForQueues(queues *util.PriorityQueue, jobs
 
 		if ssn.Overused(queue) {
 			klog.V(3).Infof("Queue <%s> is overused, ignore it.", queue.Name)
+			// Generic pending reason only; capacity.OnSessionClose classifies further.
+			if jobs, found := jobsByQueue[queue.UID]; found {
+				for !jobs.Empty() {
+					job := jobs.Pop().(*api.JobInfo)
+					if job.PendingReason == "" {
+						job.PendingReason = api.QueueOverused
+					}
+				}
+			}
 			continue
 		}
 
@@ -376,6 +385,11 @@ func (alloc *Action) allocateResourcesForQueues(queues *util.PriorityQueue, jobs
 		}
 
 		job := jobs.Pop().(*api.JobInfo)
+		// Default generic pending reason while attempting allocate; capacity may
+		// rewrite it on session close. Do not read business profile fields here.
+		if len(job.TaskStatusIndex[api.Pending]) > 0 && job.PendingReason == "" {
+			job.PendingReason = schedulingv1beta1.NotEnoughResourcesReason
+		}
 		// Currently, both hard-mode network topology scheduling and subjob level scheduling use allocateForJob.
 		// TODO: In the future, we may need to unify the logic of network topology-aware scheduling and normal scheduling.
 		if job.RequiresHyperNodeAllocate() {
